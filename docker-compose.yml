@@ -169,6 +169,10 @@ services:
       SONAR_TOKEN: ${SONAR_TOKEN:-}
       DOCKERHUB_USER: ${DOCKERHUB_USER:-maharoran}
       DOCKERHUB_TOKEN: ${DOCKERHUB_TOKEN:-}
+      # Nécessaires à l'étape de déploiement.
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       GIT_REPOSITORY_URL: ${GIT_REPOSITORY_URL:-https://github.com/MaharoRan/efrei-real-time-urban-mobility-starter.git}
     ports:
       - "127.0.0.1:8082:8080"

@@ -1,5 +1,6 @@
-// Intégration continue : tests, qualité, construction et publication des images.
-// Le déploiement Kubernetes sera ajouté après la mise en place du cluster.
+// Chaîne CI/CD : tests, qualité, images, publication, puis déploiement avec
+// Docker Compose à partir des images publiées sur Docker Hub.
+// Les bases de données doivent déjà être démarrées : elles ne sont pas recréées.
 pipeline {
     agent any
 
@@ -93,6 +94,41 @@ pipeline {
                         done
                     '''
                 }
+            }
+        }
+
+        stage('Déploiement') {
+            steps {
+                withCredentials([string(credentialsId: 'postgres-password', variable: 'POSTGRES_PASSWORD')]) {
+                    sh '''
+                        if ! docker compose ps --status running --services | grep -qx postgres; then
+                            echo "Bases arrêtées : lancer d'abord docker compose up -d sur l'hôte." >&2
+                            exit 1
+                        fi
+                        # IMAGE_TAG désigne le commit : on déploie exactement les images publiées.
+                        docker compose pull api dashboard pipeline
+                        docker compose up -d --no-deps --no-build --wait --wait-timeout 180 api dashboard pipeline
+                    '''
+                }
+            }
+        }
+
+        stage('Vérification') {
+            steps {
+                sh '''
+                    curl -fsS http://api:8000/api/health | tee health.json
+                    grep -q '"status":"ok"' health.json
+                    curl -fsS http://dashboard:8501/_stcore/health
+                    echo
+                    for service in api dashboard pipeline; do
+                        running=$(docker ps --filter label=com.docker.compose.project=urban-mobility --filter label=com.docker.compose.service="$service" --format '{{.Image}}')
+                        echo "$service : $running"
+                        case "$running" in
+                            *":$IMAGE_TAG") ;;
+                            *) echo "$service n'exécute pas la version $IMAGE_TAG" >&2; exit 1 ;;
+                        esac
+                    done
+                '''
             }
         }
     }

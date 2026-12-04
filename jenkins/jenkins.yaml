@@ -21,6 +21,11 @@ credentials:
               id: sonar-token
               description: "Jeton d'analyse SonarQube"
               secret: "${SONAR_TOKEN}"
+          - string:
+              scope: GLOBAL
+              id: postgres-password
+              description: "Mot de passe PostgreSQL de l'application déployée"
+              secret: "${POSTGRES_PASSWORD}"
           - usernamePassword:
               scope: GLOBAL
               id: dockerhub
@@ -35,7 +40,7 @@ unclassified:
 jobs:
   - script: >
       pipelineJob('urban-mobility') {
-        description('Tests, qualité, images Docker et publication')
+        description('Tests, qualité, images Docker, publication et déploiement')
         definition {
           cpsScm {
             scm {
