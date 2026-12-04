@@ -161,12 +161,24 @@ services:
     restart: unless-stopped
 
   jenkins:
-    image: jenkins/jenkins:lts-jdk17
+    build: ./jenkins
+    image: local/urban-mobility-jenkins:dev
     profiles: ["ci"]
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-}
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+      DOCKERHUB_USER: ${DOCKERHUB_USER:-maharoran}
+      DOCKERHUB_TOKEN: ${DOCKERHUB_TOKEN:-}
+      GIT_REPOSITORY_URL: ${GIT_REPOSITORY_URL:-https://github.com/MaharoRan/efrei-real-time-urban-mobility-starter.git}
     ports:
       - "127.0.0.1:8082:8080"
     volumes:
       - jenkins-data:/var/jenkins_home
+      # Jenkins pilote le Docker de l'hôte : réservé à cet environnement local.
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "0"
+    restart: unless-stopped
 
   # Analyse du code, après les tests : docker compose --profile ci run --rm sonar-scanner
   sonar-scanner:

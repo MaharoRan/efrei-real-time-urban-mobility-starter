@@ -1,0 +1,50 @@
+# Configuration as Code. Les secrets viennent des variables d'environnement (.env).
+jenkins:
+  systemMessage: "Urban Mobility - intégration continue"
+  numExecutors: 1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: sonar-token
+              description: "Jeton d'analyse SonarQube"
+              secret: "${SONAR_TOKEN}"
+          - usernamePassword:
+              scope: GLOBAL
+              id: dockerhub
+              description: "Docker Hub (jeton d'accès)"
+              username: "${DOCKERHUB_USER}"
+              password: "${DOCKERHUB_TOKEN}"
+
+unclassified:
+  location:
+    url: "http://localhost:8082/"
+
+jobs:
+  - script: >
+      pipelineJob('urban-mobility') {
+        description('Tests, qualité, images Docker et publication')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${GIT_REPOSITORY_URL}') }
+                branch('dev')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
