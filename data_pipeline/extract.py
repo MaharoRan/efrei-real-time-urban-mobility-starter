@@ -62,8 +62,8 @@ def extract_snapshot() -> RawSnapshot:
         weather = with_retry(
             lambda: get_current_weather(latitude, longitude), WeatherAPIError
         )
-    except WeatherAPIError as exc:
-        logger.error("Météo indisponible, collecte poursuivie sans elle : %s", exc)
+    except WeatherAPIError:
+        logger.exception("Météo indisponible, collecte poursuivie sans elle.")
         weather = None
 
     return RawSnapshot(snapshot_at=snapshot_at, vehicles=vehicles, weather=weather)

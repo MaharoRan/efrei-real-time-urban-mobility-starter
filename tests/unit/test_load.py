@@ -139,8 +139,13 @@ def test_load_snapshot_records_cassandra_failure():
         raise ConnectionError("Cassandra injoignable")
         yield
 
+    snapshot = make_snapshot()
+
+    def connect():
+        return nullcontext(connection)
+
     with pytest.raises(ConnectionError):
-        load.load_snapshot(make_snapshot(), lambda: nullcontext(connection), unreachable)
+        load.load_snapshot(snapshot, connect, unreachable)
 
     status, error, _ = connection.find("UPDATE ingestions")[0]
     assert status == "failed"

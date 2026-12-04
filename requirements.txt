@@ -1,9 +1,10 @@
-requests>=2.32,<3.0
-pandas>=2.2,<3.0
-python-dotenv>=1.0,<2.0
+# Environnement de développement et de test.
+-r data_pipeline/requirements.txt
+-r backend/requirements.txt
+-r frontend/requirements-python.txt
 pytest>=8.0,<9.0
 pytest-cov>=6.0,<8.0
-psycopg[binary]>=3.2,<4
-cassandra-driver>=3.29,<4
+# Nécessaire au client de test de FastAPI.
+httpx>=0.27,<1.0
 # Sous Windows avec Python 3.12+, le pilote Cassandra a besoin du module asyncore.
 pyasyncore>=1.0,<2.0; sys_platform == "win32" and python_version >= "3.12"

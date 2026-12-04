@@ -75,7 +75,7 @@ class PostgresRepository:
                     return cursor.fetchall()
         except (psycopg.Error, KeyError) as exc:
             # KeyError : mot de passe absent de l'environnement.
-            logger.error("PostgreSQL indisponible : %s", exc)
+            logger.exception("PostgreSQL indisponible.")
             raise StorageUnavailable("PostgreSQL est indisponible.") from exc
 
     def ping(self) -> None:
@@ -138,7 +138,7 @@ class CassandraRepository:
             rows = self._get_session().execute(query, parameters)
             return [row._asdict() for row in rows]
         except Exception as exc:  # le pilote lève des types d'erreurs très variés
-            logger.error("Cassandra indisponible : %s", exc)
+            logger.exception("Cassandra indisponible.")
             raise StorageUnavailable("Cassandra est indisponible.") from exc
 
     @staticmethod

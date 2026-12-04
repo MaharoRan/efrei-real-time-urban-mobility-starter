@@ -1,0 +1,11 @@
+# Même périmètre que sonar-project.properties.
+[run]
+# Mesure depuis la racine : le rapport contient des chemins complets
+# (backend/main.py), que SonarQube peut associer sans ambiguïté.
+source = .
+omit =
+    tests/*
+    .venv/*
+    venv/*
+    starter/main.py
+relative_files = True

@@ -72,8 +72,10 @@ def test_postgres_failure(error):
     def broken():
         raise error("panne")
 
+    repository = repositories.PostgresRepository(broken)
+
     with pytest.raises(repositories.StorageUnavailable):
-        repositories.PostgresRepository(broken).ping()
+        repository.ping()
 
 
 def test_days_between_spans_midnight():

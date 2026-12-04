@@ -1,5 +1,5 @@
 # Environnement local. Les mots de passe sont lus dans le fichier .env (non versionné).
-#   docker compose up -d --build         bases de données et API
+#   docker compose up -d --build         bases de données, pipeline, API et dashboard
 #   docker compose --profile ci up -d    ajoute Jenkins et SonarQube
 
 name: urban-mobility
@@ -103,7 +103,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     image: ${DOCKERHUB_USER:-local}/urban-mobility-api:${IMAGE_TAG:-dev}
-    environment:
+    environment: &app-env
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB:-mobility}
@@ -127,6 +127,39 @@ services:
       - cass-net
     restart: unless-stopped
 
+  pipeline:
+    build:
+      context: .
+      dockerfile: data_pipeline/Dockerfile
+    image: ${DOCKERHUB_USER:-local}/urban-mobility-pipeline:${IMAGE_TAG:-dev}
+    environment:
+      <<: *app-env
+      COLLECT_INTERVAL_SECONDS: ${COLLECT_INTERVAL_SECONDS:-300}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra-init:
+        condition: service_completed_successfully
+    networks:
+      - default
+      - cass-net
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    image: ${DOCKERHUB_USER:-local}/urban-mobility-dashboard:${IMAGE_TAG:-dev}
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
   jenkins:
     image: jenkins/jenkins:lts-jdk17
     profiles: ["ci"]
@@ -134,6 +167,17 @@ services:
       - "127.0.0.1:8082:8080"
     volumes:
       - jenkins-data:/var/jenkins_home
+
+  # Analyse du code, après les tests : docker compose --profile ci run --rm sonar-scanner
+  sonar-scanner:
+    image: sonarsource/sonar-scanner-cli:latest
+    profiles: ["ci"]
+    environment:
+      SONAR_HOST_URL: http://sonarqube:9000
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+    command: ["-Dsonar.qualitygate.wait=true"]
+    volumes:
+      - .:/usr/src
 
   sonarqube-db:
     image: postgres:16-alpine

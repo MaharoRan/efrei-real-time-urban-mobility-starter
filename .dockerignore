@@ -3,4 +3,8 @@
 **
 !backend/requirements.txt
 !backend/**/*.py
+!data_pipeline/requirements.txt
 !data_pipeline/**/*.py
+!starter/**/*.py
+!frontend/requirements-python.txt
+!frontend/**/*.py

@@ -84,7 +84,7 @@ def root() -> RedirectResponse:
     return RedirectResponse("/docs")
 
 
-@app.get("/api/health", response_model=Health, tags=["santé"])
+@app.get("/api/health", tags=["santé"])
 def health(response: Response, postgres: Postgres, cassandra: Cassandra) -> Health:
     """État des bases (sonde de disponibilité).
 
@@ -117,7 +117,12 @@ def _to_utc(value: datetime) -> datetime:
     return value.astimezone(timezone.utc)
 
 
-@app.get("/api/history", response_model=list[HistoryPoint], tags=["historique"])
+@app.get(
+    "/api/history",
+    response_model=list[HistoryPoint],
+    tags=["historique"],
+    responses={422: {"description": "Période invalide"}},
+)
 def get_history(
     cassandra: Cassandra,
     start: datetime | None = None,
@@ -133,7 +138,12 @@ def get_history(
     return cassandra.history(start, end)
 
 
-@app.get("/api/ingestion/latest", response_model=Ingestion, tags=["pipeline"])
+@app.get(
+    "/api/ingestion/latest",
+    response_model=Ingestion,
+    tags=["pipeline"],
+    responses={404: {"description": "Aucune ingestion enregistrée"}},
+)
 def get_latest_ingestion(postgres: Postgres) -> Any:
     ingestion = postgres.latest_ingestion()
     if ingestion is None:
