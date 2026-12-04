@@ -100,7 +100,7 @@ def compute_metrics(snapshot: Snapshot) -> dict[str, Any]:
 
 def connect_postgres() -> psycopg.Connection:
     return psycopg.connect(
-        host=os.getenv("POSTGRES_HOST", "localhost"),
+        host=os.getenv("POSTGRES_HOST", "127.0.0.1"),
         port=int(os.getenv("POSTGRES_PORT", "5433")),
         dbname=os.getenv("POSTGRES_DB", "mobility"),
         user=os.getenv("POSTGRES_USER", "mobility"),

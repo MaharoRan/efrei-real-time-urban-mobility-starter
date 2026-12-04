@@ -1,0 +1,6 @@
+# Tout est exclu par défaut : seul le code nécessaire aux images est transmis.
+# Aucun fichier .env ne peut ainsi entrer dans une image.
+**
+!backend/requirements.txt
+!backend/**/*.py
+!data_pipeline/**/*.py

@@ -1,5 +1,5 @@
 # Environnement local. Les mots de passe sont lus dans le fichier .env (non versionné).
-#   docker compose up -d                 bases de données
+#   docker compose up -d --build         bases de données et API
 #   docker compose --profile ci up -d    ajoute Jenkins et SonarQube
 
 name: urban-mobility
@@ -97,6 +97,35 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - cqlsh cass1 -f /schema/keyspace.cql && cqlsh cass1 -f /schema/tables.cql
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: ${DOCKERHUB_USER:-local}/urban-mobility-api:${IMAGE_TAG:-dev}
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      # Dans le réseau Docker, les trois nœuds sont joignables.
+      CASSANDRA_HOSTS: cass1,cass2,cass3
+      CASSANDRA_DC: dc1
+      CASSANDRA_KEYSPACE: mobility
+      CASSANDRA_CONSISTENCY: QUORUM
+      CASSANDRA_CONTACT_POINTS_ONLY: "false"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra-init:
+        condition: service_completed_successfully
+    networks:
+      - default
+      - cass-net
+    restart: unless-stopped
 
   jenkins:
     image: jenkins/jenkins:lts-jdk17
