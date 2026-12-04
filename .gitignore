@@ -23,3 +23,6 @@ Thumbs.db
 *.log
 output/
 snapshots/
+
+# Sauvegardes locales
+*.bak

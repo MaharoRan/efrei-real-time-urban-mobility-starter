@@ -1,0 +1,150 @@
+# Environnement local. Les mots de passe sont lus dans le fichier .env (non versionné).
+#   docker compose up -d                 bases de données
+#   docker compose --profile ci up -d    ajoute Jenkins et SonarQube
+
+name: urban-mobility
+
+x-cassandra-node: &cassandra-node
+  image: cassandra:4.1
+  networks:
+    - cass-net
+  healthcheck:
+    test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE CLUSTER' > /dev/null 2>&1"]
+    interval: 15s
+    timeout: 10s
+    retries: 30
+    start_period: 60s
+  restart: unless-stopped
+
+x-cassandra-env: &cassandra-env
+  CASSANDRA_CLUSTER_NAME: tp2-cluster
+  CASSANDRA_SEEDS: cass1
+  CASSANDRA_DC: dc1
+  CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+  CASSANDRA_NUM_TOKENS: 16
+  MAX_HEAP_SIZE: 512M
+  HEAP_NEWSIZE: 128M
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Cluster Cassandra à trois nœuds (RF = 3, un réplica par rack).
+  # Les nœuds démarrent l'un après l'autre pour rejoindre le cluster proprement.
+  cass1:
+    <<: *cassandra-node
+    container_name: cass1
+    hostname: cass1
+    ports:
+      - "9042:9042"
+    environment:
+      <<: *cassandra-env
+      CASSANDRA_RACK: rack1
+    volumes:
+      - cass1_data:/var/lib/cassandra
+
+  cass2:
+    <<: *cassandra-node
+    container_name: cass2
+    hostname: cass2
+    depends_on:
+      cass1:
+        condition: service_healthy
+    environment:
+      <<: *cassandra-env
+      CASSANDRA_RACK: rack2
+    volumes:
+      - cass2_data:/var/lib/cassandra
+
+  cass3:
+    <<: *cassandra-node
+    container_name: cass3
+    hostname: cass3
+    depends_on:
+      cass2:
+        condition: service_healthy
+    environment:
+      <<: *cassandra-env
+      CASSANDRA_RACK: rack3
+    volumes:
+      - cass3_data:/var/lib/cassandra
+
+  cassandra-init:
+    image: cassandra:4.1
+    depends_on:
+      cass3:
+        condition: service_healthy
+    networks:
+      - cass-net
+    volumes:
+      - ./database/cassandra:/schema:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - cqlsh cass1 -f /schema/keyspace.cql && cqlsh cass1 -f /schema/tables.cql
+
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    profiles: ["ci"]
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - jenkins-data:/var/jenkins_home
+
+  sonarqube-db:
+    image: postgres:16-alpine
+    profiles: ["ci"]
+    environment:
+      POSTGRES_DB: sonarqube
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${SONARQUBE_DB_PASSWORD:-}
+    volumes:
+      - sonarqube-db-data:/var/lib/postgresql/data
+
+  sonarqube:
+    image: sonarqube:community
+    profiles: ["ci"]
+    depends_on:
+      - sonarqube-db
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonarqube-db:5432/sonarqube
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONARQUBE_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+      - sonarqube-logs:/opt/sonarqube/logs
+
+volumes:
+  postgres-data:
+  cass1_data:
+  cass2_data:
+  cass3_data:
+  jenkins-data:
+  sonarqube-db-data:
+  sonarqube-data:
+  sonarqube-extensions:
+  sonarqube-logs:
+
+networks:
+  # Réseau par défaut du projet, pour PostgreSQL, Jenkins et SonarQube.
+  default:
+  cass-net:
+    name: cass-net
