@@ -1,0 +1,2 @@
+# Les scripts exécutés sous Linux gardent des fins de ligne LF.
+*.sh text eol=lf
