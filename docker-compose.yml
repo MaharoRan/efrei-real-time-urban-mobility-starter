@@ -184,10 +184,11 @@ services:
       - "0"
     restart: unless-stopped
 
-  # Analyse du code, après les tests : docker compose --profile ci run --rm sonar-scanner
+  # Analyse manuelle, après les tests : docker compose run --rm sonar-scanner
+  # Profil séparé : « --profile ci up » ne doit pas lancer une analyse.
   sonar-scanner:
     image: sonarsource/sonar-scanner-cli:latest
-    profiles: ["ci"]
+    profiles: ["scan"]
     environment:
       SONAR_HOST_URL: http://sonarqube:9000
       SONAR_TOKEN: ${SONAR_TOKEN:-}
