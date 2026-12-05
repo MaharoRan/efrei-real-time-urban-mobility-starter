@@ -1,183 +1,174 @@
-# EFREI – Real-Time Urban Mobility Intelligence
+# Real-Time Urban Mobility Intelligence
 
-**Classe : DE2 | Matière : Intégration et déploiement continu | Projet individuel**
-
-Ce dépôt fournit un point de départ commun pour le projet *Real-Time Urban Mobility Intelligence*. Il contient deux clients Python permettant de vérifier l'accès aux sources de données publiques Dott GBFS et Open-Meteo, ainsi qu'un programme de démonstration.
-
-> Le Starter Kit n'est pas la solution du projet. Vous devez concevoir et développer le pipeline Data, les stockages, le backend, le frontend, les tests, la chaîne CI/CD, les images Docker, le déploiement Kubernetes et le monitoring. Le cahier des charges détaillé sera fourni séparément.
-
-## 1. Contexte
-
-Une entreprise de mobilité souhaite superviser une flotte de vélos électriques à Paris. Les données doivent être collectées, contrôlées, historisées et exposées dans une application Web de supervision.
-
-Vous devez transformer ce socle en une plateforme Full-Stack Data & DevOps :
-- ingestion et transformation des données ;
-- stockage PostgreSQL et Cassandra ;
-- API backend avec FastAPI ;
-- application de supervision interactive : Python (Streamlit) ou JavaScript (React) au choix ;
-
-- tests et qualité logicielle avec SonarQube ;
-- CI/CD avec Jenkins et GitHub ;
-- images Docker publiées sur Docker Hub ;
-- déploiement Kubernetes sur Minikube ;
-- monitoring Prometheus et Grafana.
-
-## 2. Sources de données
-
-### Dott – GBFS
-- Flux de découverte : https://gbfs.api.ridedott.com/public/v2/paris/gbfs.json
-- Flux véhicules : `free_bike_status`
-- Flux stations/points virtuels : `station_information` et `station_status`
-- Documentation du standard : https://gbfs.org/
-
-Le flux est public et ne nécessite pas de clé API au moment de la préparation du Starter Kit. Sa disponibilité, ses champs et ses conditions d'accès peuvent évoluer. Vous devez gérer les erreurs et vérifier les données reçues.
-
-**Important :** dans les données Dott observées pendant la préparation, `station_information` et `station_status` décrivent notamment des points virtuels et ne doivent pas être interprétés automatiquement comme des stations physiques avec des vélos en station. Le flux `free_bike_status` est la source principale pour les véhicules géolocalisés.
-
-### Open-Meteo
-- Documentation : https://open-meteo.com/en/docs
-- API actuelle : https://api.open-meteo.com/v1/forecast
-
-L'accès public de base ne nécessite pas de clé API, sous réserve des conditions d'utilisation et limites applicables. Respecter les conditions de licence et d'attribution.
-
-## 3. Choix technologique du tableau de bord
-
-Le développement du tableau de bord est obligatoire, mais le choix de la technologie est libre entre deux options.
-
-### Option A – Python
-
-- Streamlit : interface et composants interactifs ;
-- Pandas : manipulation des données ;
-- Plotly : graphiques interactifs ;
-- Folium ou PyDeck : cartographie interactive.
-
-### Option B – JavaScript
-
-- React : interface utilisateur ;
-- JavaScript : langage de développement (TypeScript facultatif) ;
-- Recharts : graphiques interactifs ;
-- React Leaflet : cartographie interactive.
-
-Les deux options sont équivalentes dans l'évaluation. Vous choisissez une seule technologie.
-
-Dans les deux cas, le tableau de bord doit consommer les données du backend FastAPI et respecter les mêmes exigences fonctionnelles : KPI, graphiques, carte interactive, filtres et actualisation des données.
-
-### Prérequis
-
-- Python 3.11 ou supérieur recommandé ;
-- Git ;
-- Connexion Internet ;
-- VS Code ou autre éditeur ;
-- Node.js uniquement si vous choisissez React.
-
-
-
-## 4. Démarrage rapide
-
-### Linux / macOS
-
-```bash
-git clone <URL_DU_DEPOT_FORK>
-cd efrei-real-time-urban-mobility-starter
-
-python3 -m venv .venv
-source .venv/bin/activate
-
-pip install -r requirements.txt
-python -m starter.main
-```
-
-### Windows PowerShell
-
-```powershell
-git clone <URL_DU_DEPOT_FORK>
-cd efrei-real-time-urban-mobility-starter
-
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-
-pip install -r requirements.txt
-python -m starter.main
-```
-
-Le programme doit afficher un aperçu des véhicules Dott et les conditions météo actuelles de Paris.
-
-## 5. Structure du dépôt
+Supervision de la flotte de vélos Dott à Paris.
 
 ```text
-starter/
-  api/
-    dott_api.py
-    weather_api.py
-  main.py
-data/
-  sample.json
-frontend/
-backend/
-data_pipeline/
-database/
-tests/
-k8s/
-monitoring/
-docs/
+API Dott + Open-Meteo -> pipeline (Pandas) -> PostgreSQL (état courant)
+                                           -> Cassandra  (historique, 3 nœuds)
+PostgreSQL + Cassandra -> API (FastAPI) -> dashboard (Streamlit)
 ```
 
-Les dossiers `frontend`, `backend`, `data_pipeline`, `database`, `tests`, `k8s` et `monitoring` contiennent des points de repère : ils sont à compléter par vos soins.
+Toutes les commandes se lancent dans **PowerShell**, à la racine du dépôt.
 
-## 6. Données d'exemple
+## 1. Prérequis
 
-`data/sample.json` contient un petit jeu **fictif** servant à comprendre la structure possible des données. Il ne doit pas être présenté comme un relevé réel de l'API.
+- Docker Desktop démarré, avec environ 9 Go de mémoire pour tout lancer à la fois
+- Git
+- Python 3.11 (uniquement pour lancer les tests sur la machine)
 
-Les données réelles doivent être récupérées depuis les sources API. Pour le développement, vous pouvez également utiliser des fixtures de test contrôlées.
+## 2. Configuration
 
-## 7. Repères de qualité des données
+```powershell
+Copy-Item .env.example .env
+```
 
-Pour les véhicules, examiner notamment :
-- `bike_id` : identifiant du véhicule ;
-- `vehicle_type_id` : type de véhicule ;
-- `lat`, `lon` : coordonnées ;
-- `current_fuel_percent` : valeur d'énergie/carburant fournie par le flux ;
-- `current_range_meters` : autonomie estimée en mètres ;
-- `is_disabled`, `is_reserved` : indicateurs d'état ;
-- `last_reported` : date de dernière remontée.
+Compléter `.env`. Ce fichier contient des secrets : ne jamais le committer.
 
-Ne pas supposer que toutes les valeurs sont présentes, valides ou actualisées. Contrôler les bornes, les valeurs nulles, les doublons et la fraîcheur des données.
+| Variable | Valeur |
+|---|---|
+| `POSTGRES_PASSWORD` | mot de passe au choix |
+| `SONARQUBE_DB_PASSWORD` | mot de passe au choix |
+| `JENKINS_ADMIN_PASSWORD` | mot de passe au choix |
+| `GRAFANA_ADMIN_PASSWORD` | mot de passe au choix |
+| `SONAR_TOKEN` | créé à l'étape 5 |
+| `DOCKERHUB_USER` | identifiant Docker Hub |
+| `DOCKERHUB_TOKEN` | jeton d'accès Docker Hub (étape 6) |
 
-Conversions courantes à vérifier :
-- pourcentage : `current_fuel_percent * 100` si la valeur source est comprise entre 0 et 1 ;
-- autonomie en km : `current_range_meters / 1000`.
+## 3. Lancer l'application
 
-La notion de « disponible » doit être définie et définie et documentée par vos soins. La combinaison `not is_disabled and not is_reserved` est une règle métier simplifiée, pas une garantie de disponibilité commerciale.
+PostgreSQL, Cassandra, pipeline, API et dashboard :
 
-## 8. Règles de travail
+```powershell
+$env:COMPOSE_BAKE="false"
+docker compose up -d --build
+```
 
-- Travail individuel.
-- Vous travaillez sur votre fork et votre propre dépôt.
-- Ne jamais committer de mot de passe, token, clé ou fichier `.env`.
-- Documenter les choix d'architecture.
-- Les données affichées dans l'application doivent provenir du backend et des bases de données, pas de valeurs codées en dur.
-- Respecter les limites et conditions d'utilisation des API publiques.
+Le premier démarrage prend plusieurs minutes : les nœuds Cassandra démarrent l'un après l'autre.
 
-## 9. Documentation complémentaire
+| Composant | Accès |
+|---|---|
+| Dashboard Streamlit | http://localhost:8501 |
+| API (documentation) | http://localhost:8000/docs |
+| PostgreSQL | `localhost:5433` |
+| Cassandra | `localhost:9042` |
 
-- Dott / GBFS : https://gbfs.org/
-- Open-Meteo : https://open-meteo.com/en/docs
-- FastAPI : https://fastapi.tiangolo.com/
-- Streamlit : https://docs.streamlit.io/
-- Plotly : https://plotly.com/python/
-- Folium : https://python-visualization.github.io/folium/
-- React : https://react.dev/
-- Recharts : https://recharts.org/
-- React Leaflet : https://react-leaflet.js.org/
-- PostgreSQL : https://www.postgresql.org/docs/
-- Apache Cassandra : https://cassandra.apache.org/doc/
-- Jenkins : https://www.jenkins.io/doc/
-- SonarQube : https://docs.sonarsource.com/
-- Docker : https://docs.docker.com/
-- Kubernetes : https://kubernetes.io/docs/
-- Prometheus : https://prometheus.io/docs/
-- Grafana : https://grafana.com/docs/
+### Pipeline
 
----
+Il collecte les données toutes les 5 minutes, sans action de votre part.
 
-**EFREI – Starter Kit pédagogique.** Le sujet détaillé, les critères d'acceptation, les livrables et le barème seront communiqués dans le cahier des charges du TP.
+```powershell
+docker compose logs -f pipeline                                  # suivre les collectes
+docker compose exec pipeline python -m data_pipeline.run --once  # forcer une collecte
+```
+
+### PostgreSQL
+
+```powershell
+docker compose exec postgres psql -U mobility -d mobility -c "SELECT snapshot_at, vehicle_count, cassandra_status FROM ingestions ORDER BY snapshot_at DESC LIMIT 5;"
+```
+
+### Cassandra
+
+```powershell
+docker exec cass1 nodetool status mobility    # les 3 nœuds doivent être "UN"
+docker exec cass1 cqlsh -e "CONSISTENCY QUORUM; SELECT snapshot_at, total_vehicles, available FROM mobility.snapshot_metrics WHERE day = toDate(now()) LIMIT 5;"
+```
+
+Le keyspace `mobility` a un facteur de réplication de 3. Tests de pannes avec les niveaux `ONE`, `QUORUM` et `ALL` (à lancer dans **Git Bash** ; le script arrête et redémarre des nœuds) :
+
+```bash
+bash database/cassandra/tests/consistency_tests.sh
+```
+
+## 4. Tests
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pytest --cov --cov-report=xml
+```
+
+## 5. SonarQube
+
+```powershell
+docker compose --profile ci up -d sonarqube
+```
+
+La première fois, sur http://localhost:9000 :
+
+1. Se connecter avec `admin` / `admin`, puis changer le mot de passe.
+2. Créer un jeton d'analyse (*My Account > Security*) et le copier dans `SONAR_TOKEN`.
+3. Facultatif : dans *Quality Gates*, créer le Quality Gate `urban-mobility` (couverture d'au moins 80 %) et l'associer au projet après la première analyse.
+
+Lancer une analyse, après les tests de l'étape 4 :
+
+```powershell
+docker compose run --rm sonar-scanner
+```
+
+## 6. Docker Hub
+
+Créer un jeton d'accès avec les droits de lecture et d'écriture (*Account settings > Personal access tokens*), puis renseigner `DOCKERHUB_USER` et `DOCKERHUB_TOKEN`.
+
+Jenkins publie les images automatiquement :
+
+- `<utilisateur>/urban-mobility-api`
+- `<utilisateur>/urban-mobility-dashboard`
+- `<utilisateur>/urban-mobility-pipeline`
+
+Chaque image porte deux tags : `latest` et l'identifiant court du commit.
+
+Lancer l'application depuis les images publiées, sans les reconstruire :
+
+```powershell
+$env:DOCKERHUB_USER="maharoran"
+$env:IMAGE_TAG="latest"        # ou un commit, pour revenir à une version précédente
+$env:COMPOSE_BAKE="false"
+docker compose build cass1     # l'image Cassandra est construite localement
+docker compose pull api dashboard pipeline
+docker compose up -d --no-build
+```
+
+## 7. Jenkins
+
+L'application (étape 3), SonarQube (étape 5) et le jeton Docker Hub (étape 6) doivent être prêts.
+
+```powershell
+docker build -t local/urban-mobility-jenkins:dev jenkins
+docker compose --profile ci up -d --no-build sonarqube-db sonarqube jenkins
+```
+
+Ouvrir http://localhost:8082 (utilisateur `admin`, mot de passe `JENKINS_ADMIN_PASSWORD`). Le job `urban-mobility` est déjà créé.
+
+Chaque push sur la branche `dev` lance un build dans les 2 minutes environ, tant que Jenkins est démarré : tests, analyse SonarQube, construction des images, publication sur Docker Hub, déploiement et vérification. On peut aussi cliquer sur *Build Now*.
+
+Pour un autre dépôt que celui par défaut, ajouter `GIT_REPOSITORY_URL=<url>` dans `.env`.
+
+## 8. Supervision (Prometheus et Grafana)
+
+```powershell
+docker compose --profile monitoring up -d --no-build prometheus grafana cadvisor node-exporter blackbox
+```
+
+- Grafana : http://localhost:3000 (`admin` / `GRAFANA_ADMIN_PASSWORD`)
+- Prometheus et ses alertes : http://localhost:9090/alerts
+
+## 9. Arrêter et redémarrer
+
+```powershell
+docker compose --profile ci --profile monitoring stop    # tout arrêter, données conservées
+docker compose --profile ci --profile monitoring start   # tout redémarrer
+```
+
+Ne pas utiliser `docker compose down -v` : l'option `-v` efface les données.
+
+## Dépannage
+
+| Problème | Solution |
+|---|---|
+| L'historique est vide ou `Connection refused` dans le pipeline | Vérifier que les nœuds Cassandra sont démarrés (`docker ps`) |
+| Le build Jenkins échoue à l'analyse qualité | Attendre que SonarQube réponde, vérifier `SONAR_TOKEN` |
+| Le build Jenkins échoue au déploiement | Démarrer l'application (étape 3) |
+| Manque de mémoire | Arrêter la supervision, ou Jenkins et SonarQube |
+| `.env` modifié sans effet | Relancer la commande `up -d` du service concerné |
