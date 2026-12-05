@@ -41,6 +41,9 @@ jobs:
   - script: >
       pipelineJob('urban-mobility') {
         description('Tests, qualité, images Docker, publication et déploiement')
+        // Déclaré ici aussi : le job est réécrit à chaque démarrage de Jenkins,
+        // ce qui effacerait la scrutation posée par le Jenkinsfile.
+        triggers { scm('H/2 * * * *') }
         definition {
           cpsScm {
             scm {
