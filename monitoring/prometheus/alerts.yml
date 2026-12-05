@@ -1,0 +1,52 @@
+groups:
+  - name: disponibilite
+    rules:
+      - alert: CibleIndisponible
+        expr: up{job!="cassandra"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.job }} ({{ $labels.instance }}) ne répond plus"}
+      - alert: ServiceInjoignable
+        expr: probe_success == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "{{ $labels.instance }} est injoignable"}
+      - alert: NoeudCassandraInjoignable
+        expr: up{job="cassandra"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Le nœud {{ $labels.instance }} est injoignable"}
+      - alert: BaseInaccessibleParApi
+        expr: mobility_dependency_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "L'API n'accède plus à {{ $labels.dependency }}"}
+
+  - name: application
+    rules:
+      - alert: IngestionEnRetard
+        # La collecte a lieu toutes les 5 minutes.
+        expr: time() - (mobility_last_ingestion_timestamp_seconds > 0) > 900
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "Aucune ingestion depuis plus de 15 minutes"}
+      - alert: TauxErreurHttpEleve
+        expr: >
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          / sum(rate(http_requests_total[5m])) > 0.05
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Plus de 5 % des requêtes de l'API échouent"}
+
+  - name: ressources
+    rules:
+      - alert: MemoireHoteElevee
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.9
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Mémoire de la machine utilisée à plus de 90 %"}
+      - alert: DisqueHotePresquePlein
+        expr: 1 - node_filesystem_avail_bytes{mountpoint=~"/|/var/lib|/mnt/host/c"} / node_filesystem_size_bytes{mountpoint=~"/|/var/lib|/mnt/host/c"} > 0.85
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Disque utilisé à plus de 85 %"}

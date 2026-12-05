@@ -1,0 +1,56 @@
+# Collecte des métriques toutes les 15 secondes.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: api
+    scrape_timeout: 14s
+    static_configs:
+      - targets: ["api:8000"]
+
+  - job_name: cassandra
+    static_configs:
+      - targets: ["cass1:7070", "cass2:7070", "cass3:7070"]
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):.*"
+        target_label: instance
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # Disponibilité vue de l'extérieur : dashboard en HTTP, PostgreSQL en TCP.
+  - job_name: probe-http
+    metrics_path: /probe
+    params: {module: [http_2xx]}
+    static_configs:
+      - targets: ["http://dashboard:8501/_stcore/health"]
+        labels: {service: dashboard}
+    relabel_configs: &probe
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [service]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  - job_name: probe-tcp
+    metrics_path: /probe
+    params: {module: [tcp_connect]}
+    static_configs:
+      - targets: ["postgres:5432"]
+        labels: {service: postgres}
+    relabel_configs: *probe

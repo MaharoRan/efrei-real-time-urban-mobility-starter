@@ -1,0 +1,29 @@
+# Sélection restreinte des métriques Cassandra exposées à Prometheus.
+lowercaseOutputName: true
+includeObjectNames:
+  - "org.apache.cassandra.metrics:type=ClientRequest,*"
+  - "org.apache.cassandra.metrics:type=Storage,name=Load"
+  - "org.apache.cassandra.metrics:type=Compaction,name=PendingTasks"
+  - "org.apache.cassandra.net:type=FailureDetector"
+rules:
+  - pattern: 'org.apache.cassandra.metrics<type=ClientRequest, scope=(Read|Write), name=Latency><>Count'
+    name: cassandra_client_requests_total
+    labels: {operation: "$1"}
+    type: COUNTER
+  - pattern: 'org.apache.cassandra.metrics<type=ClientRequest, scope=(Read|Write), name=Latency><>99thPercentile'
+    name: cassandra_client_latency_p99_microseconds
+    labels: {operation: "$1"}
+    type: GAUGE
+  - pattern: 'org.apache.cassandra.metrics<type=ClientRequest, scope=(Read|Write), name=(Unavailables|Timeouts|Failures)><>Count'
+    name: cassandra_client_errors_total
+    labels: {operation: "$1", kind: "$2"}
+    type: COUNTER
+  - pattern: 'org.apache.cassandra.metrics<type=Storage, name=Load><>Count'
+    name: cassandra_storage_load_bytes
+    type: GAUGE
+  - pattern: 'org.apache.cassandra.metrics<type=Compaction, name=PendingTasks><>Value'
+    name: cassandra_compaction_pending_tasks
+    type: GAUGE
+  - pattern: 'org.apache.cassandra.net<type=FailureDetector><>DownEndpointCount'
+    name: cassandra_down_endpoints
+    type: GAUGE

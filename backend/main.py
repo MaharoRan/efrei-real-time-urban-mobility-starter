@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from backend import metrics
 from backend.repositories import (
     CassandraRepository,
     PostgresRepository,
@@ -63,6 +64,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+app.middleware("http")(metrics.record_request)
 
 
 @app.exception_handler(StorageUnavailable)
@@ -97,6 +99,11 @@ def health(response: Response, postgres: Postgres, cassandra: Cassandra) -> Heal
     else:
         status = "ok" if cassandra_up else "degraded"
     return Health(status=status, postgres=postgres_up, cassandra=cassandra_up)
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics(postgres: Postgres, cassandra: Cassandra) -> Response:
+    return metrics.render(postgres, cassandra)
 
 
 @app.get("/api/vehicles", response_model=VehicleList, tags=["véhicules"])
